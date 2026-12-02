@@ -40,7 +40,7 @@ def print_subject_report(subject: HRVSubject) -> None:
     print("среднеквадратическая разностная характеристика RMSSD: ", _rounded(time.rmssd))
     print("Амплитуда моды: ", _rounded(stress.mode_amplitude, 4))
     print("Мода: ", stress.mode)
-    print("Вариационный размах: ", int(stress.interval_range))
+    print("Вариационный размах: ", stress.interval_range)
     print("Индекс напряжения регуляторных систем: ", _rounded(stress.stress_index))
     print("Автокорреляция, сдвиг 1: ", _rounded(subject.acf[1]))
     print(_rounded(freq.total_power))

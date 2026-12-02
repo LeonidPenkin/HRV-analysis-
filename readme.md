@@ -278,7 +278,8 @@ MPLBACKEND=Agg uv run --locked pytest -q
 Tests cover the subject lifecycle, defensive copies, composition and value
 semantics, interchangeable recording sources, validation and expected versus
 unexpected failures. The integration tests run the original CSV and equivalent
-JSON workflows against the legacy summary fixture and check the expected plots.
+JSON workflows against the current summary fixture and check the expected plots.
+The original CSV fixture is retained separately as a historical baseline.
 Additional contract tests check that a changed input cohort replaces old
 results on a repeated run, that reporting rejects unprocessed subjects, and
 that an image-write failure propagates while closing its figure.
@@ -290,3 +291,31 @@ For an optional local coverage audit, use a separately installed Coverage.py
 in those coverage counts unless subprocess tracing is configured separately.
 Coverage is a diagnostic aid, not a proof of numerical or clinical validity.
 No coverage dependency or minimum percentage gate is added to the project.
+
+
+## Fixed bugs (B06)
+
+### Индекс напряжения (SI)
+
+В исходном коде мода была фиксирована (975 мс), а вариационный размах
+вычислялся по числу занятых бинов. Теперь мода определяется как середина
+наиболее заполненного 50-мс бина (при равенстве выбирается первый),
+амплитуда моды — процент отфильтрованных интервалов в нём, размах —
+max(RR) − min(RR). Гистограмма покрывает диапазон фильтра 300–2000 мс,
+включая правую границу. Используется не преобразованный квадратным корнем
+индекс SI = AMo(%) × 10^6 / (2 × Mo(мс) × размах(мс)). При нулевом
+размахе индекс не определён (NaN). Пороговые правила классификации
+не изменены и не валидированы клинически.
+
+| Subject | Original SI | Corrected SI |
+|---|---:|---:|
+| subject_01 | 32.83 | 39.34 |
+| subject_02 | 40.70 | 66.98 |
+| subject_03 | 25.31 | 32.54 |
+
+Тесты CSV и JSON теперь используют `hrv_summary_stress_corrected.csv`.
+`hrv_summary_legacy.csv` не изменён и хранится для сравнения с оригиналом.
+Изменение SI может менять суффикс исходной эвристической классификации.
+Спектральный алгоритм остаётся исходным: его сетка FFT задана в циклах
+на интервал, а не физической частоте в Гц. Эта учебная программа не
+предназначена для клинической интерпретации.

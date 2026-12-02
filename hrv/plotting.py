@@ -7,13 +7,14 @@ import numpy as np
 from matplotlib.patches import Ellipse
 from scipy.interpolate import CubicSpline
 
-from hrv.metrics import HISTOGRAM_BINS, LEGACY_MODE_MS
+from hrv.metrics import HISTOGRAM_BINS
 from hrv.subject import HRVSubject
 
 STANDARD_SIZE = (20, 8)
 ACF_SIZE = (60, 30)
 ACF_LAG_COUNT = 129
 POINCARE_PAIR_COUNT = 299
+POINCARE_REFERENCE_CENTER_MS = 975.0
 PLOT_MIN = 400
 PLOT_MAX = 1300
 INTERPOLATION_STEP_SECONDS = 3
@@ -52,7 +53,7 @@ def _scatter(subject: HRVSubject, output_dir: Path) -> None:
     diagonal = range(PLOT_MIN, PLOT_MAX)
     plt.plot(diagonal, diagonal)
     ellipse = Ellipse(
-        xy=(LEGACY_MODE_MS, LEGACY_MODE_MS),
+        xy=(POINCARE_REFERENCE_CENTER_MS, POINCARE_REFERENCE_CENTER_MS),
         width=300,
         height=110,
         edgecolor="r",

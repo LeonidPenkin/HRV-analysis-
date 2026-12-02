@@ -21,7 +21,7 @@ class TimeMetrics:
 
 @dataclass(frozen=True)
 class StressMetrics:
-    """Legacy histogram-based stress metrics."""
+    """Histogram-based stress metrics in milliseconds, percent and index units."""
 
     mode_amplitude: float
     mode: float

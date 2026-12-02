@@ -95,10 +95,12 @@ def test_constant_metrics_are_undefined_where_appropriate() -> None:
     assert math.isnan(subject.nonlinear_metrics.hurst)
 
 
-def test_legacy_empty_histogram_returns_nan() -> None:
+def test_constant_recording_outside_old_histogram() -> None:
     subject = HRVSubject("outside_histogram", [1600.0] * 4)
     subject.run()
     assert subject.stress_metrics is not None
+    assert subject.stress_metrics.mode_amplitude == 100.0
+    assert subject.stress_metrics.interval_range == 0.0
     assert math.isnan(subject.stress_metrics.stress_index)
 
 

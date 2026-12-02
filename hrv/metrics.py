@@ -1,4 +1,4 @@
-"""Numerical HRV calculations preserving the original algorithms."""
+"""Numerical HRV calculations, including documented legacy methods."""
 
 import math
 
@@ -13,10 +13,10 @@ from hrv.models import (
     StressMetrics,
     TimeMetrics,
 )
+from hrv.preprocessing import MAX_INTERVAL_MS, MIN_INTERVAL_MS
 
-HISTOGRAM_BINS = range(400, 1300, 50)
-HISTOGRAM_BIN_WIDTH = HISTOGRAM_BINS.step
-LEGACY_MODE_MS = 975.0
+HISTOGRAM_BIN_WIDTH = 50
+HISTOGRAM_BINS = range(MIN_INTERVAL_MS, MAX_INTERVAL_MS + HISTOGRAM_BIN_WIDTH, HISTOGRAM_BIN_WIDTH)
 STRESS_SCALE = 1_000_000
 HF_MIN = 0.15
 HF_MAX = 0.4
@@ -48,24 +48,34 @@ def calculate_time_metrics(intervals: FloatArray) -> TimeMetrics:
 
 
 def calculate_stress_metrics(intervals: FloatArray) -> StressMetrics:
-    """Calculate the original histogram-based stress index.
+    """Calculate the untransformed histogram-based Baevsky stress index.
 
     Args:
-        intervals: Filtered RR intervals in milliseconds.
+        intervals: Finite filtered RR intervals in milliseconds.
 
     Returns:
-        Legacy mode, occupied-bin range, amplitude and stress index.
+        Modal-bin midpoint, percentage in that bin, exact RR range and stress
+        index. Ties select the lowest bin; zero range yields NaN.
+
+    Raises:
+        ValueError: If the input is not a nonempty one-dimensional series
+            of finite values within the filter bounds.
     """
-    counts, _ = np.histogram(intervals, bins=HISTOGRAM_BINS)
-    amplitude = float(np.max(counts) / len(intervals) * 100)
-    interval_range = float(np.count_nonzero(counts) * HISTOGRAM_BIN_WIDTH)
-    # Keep the fixed mode and occupied-bin range until the separate bug-fix stage.
+    if (
+        intervals.ndim != 1
+        or not intervals.size
+        or not np.all((intervals >= MIN_INTERVAL_MS) & (intervals <= MAX_INTERVAL_MS))
+    ):
+        raise ValueError("Stress index requires nonempty finite intervals within filter bounds")
+    counts, edges = np.histogram(intervals, bins=HISTOGRAM_BINS)
+    modal_index = int(np.argmax(counts))
+    mode = float((edges[modal_index] + edges[modal_index + 1]) / 2)
+    amplitude = float(counts[modal_index] / intervals.size * 100)
+    interval_range = float(np.ptp(intervals))
     stress_index = (
-        float(np.divide(amplitude, 2 * LEGACY_MODE_MS * interval_range) * STRESS_SCALE)
-        if interval_range
-        else math.nan
+        amplitude * STRESS_SCALE / (2 * mode * interval_range) if interval_range else math.nan
     )
-    return StressMetrics(amplitude, LEGACY_MODE_MS, interval_range, stress_index)
+    return StressMetrics(amplitude, mode, interval_range, stress_index)
 
 
 def calculate_acf(intervals: FloatArray) -> FloatArray:
@@ -154,7 +164,7 @@ def classify_state(sdnn: float, stress_index: float) -> str:
 
     Args:
         sdnn: Sample standard deviation in milliseconds.
-        stress_index: Legacy stress index.
+        stress_index: Stress index; NaN omits the stress-related suffix.
 
     Returns:
         Original Russian state label.

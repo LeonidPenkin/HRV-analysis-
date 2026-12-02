@@ -1,4 +1,4 @@
-"""Regression checks for the original HRV command-line workflow."""
+"""Regression checks for the HRV workflow and documented fixes."""
 
 import os
 import shutil
@@ -13,8 +13,8 @@ SUBJECT_IDS = ("subject_01", "subject_02", "subject_03")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def test_original_workflow(tmp_path: Path) -> None:
-    """Preserve the published CSV and all 18 expected plots in an isolated run."""
+def test_current_workflow(tmp_path: Path) -> None:
+    """Check the corrected CSV and all 18 expected plots in an isolated run."""
     shutil.copytree(
         PROJECT_ROOT / "hrv",
         tmp_path / "hrv",
@@ -34,7 +34,7 @@ def test_original_workflow(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    expected_csv = FIXTURE_DIR / "hrv_summary_legacy.csv"
+    expected_csv = FIXTURE_DIR / "hrv_summary_stress_corrected.csv"
     actual_csv = output_dir / "hrv_summary.csv"
     assert actual_csv.read_text(encoding="utf-8") == expected_csv.read_text(encoding="utf-8")
 

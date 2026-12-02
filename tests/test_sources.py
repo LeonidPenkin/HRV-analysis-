@@ -159,6 +159,6 @@ def test_json_workflow(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    fixture = project_root / "tests" / "fixtures" / "hrv_summary_legacy.csv"
+    fixture = project_root / "tests" / "fixtures" / "hrv_summary_stress_corrected.csv"
     assert (output_dir / "hrv_summary.csv").read_bytes() == fixture.read_bytes()
     assert len(list(output_dir.glob("*.png"))) == 18
