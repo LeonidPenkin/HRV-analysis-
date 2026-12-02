@@ -4,6 +4,7 @@ import math
 
 import nolds
 import numpy as np
+from scipy.signal import correlate
 
 from hrv.models import (
     FloatArray,
@@ -30,6 +31,7 @@ STRESS_LOW = 30
 MILLISECONDS_PER_SECOND = 1000
 MIN_NONLINEAR_INTERVALS = 64
 MIN_POINCARE_INTERVALS = 3
+ACF_FFT_THRESHOLD = 2048
 
 
 def calculate_time_metrics(intervals: FloatArray) -> TimeMetrics:
@@ -81,7 +83,9 @@ def calculate_stress_metrics(intervals: FloatArray) -> StressMetrics:
 
 
 def calculate_acf(intervals: FloatArray) -> FloatArray:
-    """Return the original normalized autocorrelation at nonnegative lags.
+    """Return normalized autocorrelation at nonnegative lags.
+
+    Use direct correlation for short series and FFT for longer series.
 
     Args:
         intervals: Filtered RR intervals in milliseconds.
@@ -93,10 +97,11 @@ def calculate_acf(intervals: FloatArray) -> FloatArray:
     energy = float(np.sum(centered**2))
     if not energy:
         return np.full(intervals.shape, math.nan, dtype=np.float64)
-    return np.asarray(
-        np.correlate(centered, centered, mode="full")[centered.size - 1 :] / energy,
-        dtype=np.float64,
-    )
+    if centered.size < ACF_FFT_THRESHOLD:
+        correlation = np.correlate(centered, centered, mode="full")
+    else:
+        correlation = correlate(centered, centered, mode="full", method="fft")
+    return np.asarray(correlation[centered.size - 1 :] / energy, dtype=np.float64)
 
 
 def calculate_timestamps(intervals: FloatArray) -> FloatArray:
