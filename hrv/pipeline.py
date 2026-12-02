@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from hrv import plotting, reporting
+from hrv.sources import CSVSource, RRSource
 from hrv.subject import HRVSubject
 
 DEFAULT_INPUT_DIR = Path("hrv/data")
@@ -13,15 +14,19 @@ DEFAULT_SUBJECT_IDS = ("subject_01", "subject_02", "subject_03", "subject_04")
 class HRVPipeline:
     """Coordinate reading, individual analyses, plotting and cohort reports."""
 
-    def __init__(self, input_dir: Path, output_dir: Path) -> None:
+    def __init__(
+        self, input_dir: Path, output_dir: Path, *, source: RRSource | None = None
+    ) -> None:
         """Initialize the original four-subject workflow.
 
         Args:
-            input_dir: Directory containing subject CSV files.
+            input_dir: Directory containing subject recordings.
             output_dir: Destination for plots and the summary.
+            source: Recording reader; defaults to the original CSV format.
         """
         self._input_dir = input_dir
         self._output_dir = output_dir
+        self._source: RRSource = CSVSource() if source is None else source
         self._subjects: list[HRVSubject] = []
         self._failed_files: list[Path] = []
 
@@ -69,14 +74,14 @@ class HRVPipeline:
         self._failed_files.clear()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         for subject_id in DEFAULT_SUBJECT_IDS:
-            self._process_subject(self.input_dir / f"{subject_id}.csv")
+            self._process_subject(self.input_dir / f"{subject_id}{self._source.suffix}")
         reporting.save_summary(self._subjects, self.output_dir)
 
     def _process_subject(self, path: Path) -> None:
         display_path = str(path) if path.is_absolute() else f"./{path.as_posix()}"
         print("=====", display_path, "=====")
         try:
-            subject = HRVSubject.from_csv(path)
+            subject = self._source.load(path)
         except (OSError, ValueError):
             print("Не удалось прочитать файл", display_path)
             self._failed_files.append(path)

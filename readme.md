@@ -195,3 +195,43 @@ introduced solely to demonstrate an OOP feature.
 - This follows the lessons on composition, aggregation, dataclasses and
   special methods. Inheritance and additional interfaces are not required
   for these responsibilities. No numerical formulas or output files change.
+
+### Interchangeable recording sources (OOP demo 2 and internet demo)
+
+`RRSource` is a small structural protocol: a file suffix and a `load()`
+method returning an unprocessed `HRVSubject`. `CSVSource` delegates to
+`HRVSubject.from_csv()`, while `JSONSource` decodes local UTF-8 JSON.
+`HRVPipeline` receives the source as an optional keyword argument. It does
+not branch on the concrete source type. This is Strategy and dependency
+injection without a required inheritance hierarchy or a factory class.
+The original CSV source remains the default. Tests also inject a source
+that returns data directly from memory, without touching input files.
+
+The original invocation still works:
+
+```bash
+uv run --locked python hrv/hrv_analysis.py
+```
+
+For JSON, place files named `subject_01.json` through `subject_04.json`
+(as available) in a separate directory. Each file contains one object:
+
+```json
+{"rr_intervals_ms": [800, 850, 900, 820]}
+```
+
+The filename stem determines the subject identifier, just as for CSV.
+The array must be non-empty and contain finite numbers, not booleans or
+strings. The example illustrates the format, not a scientifically adequate
+recording: use complete RR series for the legacy HRV calculations.
+
+```bash
+uv run --locked python hrv/hrv_analysis.py --input-format json \
+    --input-dir path/to/json --output-dir output/json-run
+```
+
+Both sources use the same numerical analysis and CSV/PNG output. Missing
+or malformed input files are tracked as before; unexpected programming
+errors still propagate. Detailed validation of both formats and short
+recordings is a separate step. The four original subject IDs are retained.
+No external API, network access, new dependency or Docker is needed.

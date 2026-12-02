@@ -1,5 +1,6 @@
 """Command-line entry point for the HRV workflow."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -12,11 +13,18 @@ from hrv.pipeline import (
     DEFAULT_OUTPUT_DIR,
     HRVPipeline,
 )
+from hrv.sources import CSVSource, JSONSource, RRSource
 
 
 def main() -> None:
-    """Run the HRV pipeline with the original input and output directories."""
-    HRVPipeline(DEFAULT_INPUT_DIR, DEFAULT_OUTPUT_DIR).run()
+    """Select a local recording source and run the HRV pipeline."""
+    parser = argparse.ArgumentParser(description="Analyze local HRV recordings")
+    parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT_DIR)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--input-format", choices=("csv", "json"), default="csv")
+    args = parser.parse_args()
+    source: RRSource = CSVSource() if args.input_format == "csv" else JSONSource()
+    HRVPipeline(args.input_dir, args.output_dir, source=source).run()
 
 
 if __name__ == "__main__":
