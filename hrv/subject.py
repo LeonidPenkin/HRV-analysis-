@@ -6,7 +6,14 @@ from typing import Self
 import numpy as np
 
 from hrv import metrics, preprocessing
-from hrv.models import FrequencyMetrics, NonlinearMetrics, Spectrum, StressMetrics, TimeMetrics
+from hrv.models import (
+    FrequencyMetrics,
+    NonlinearMetrics,
+    Spectrum,
+    StressMetrics,
+    SubjectAnalysis,
+    TimeMetrics,
+)
 
 
 class HRVSubject:
@@ -21,16 +28,14 @@ class HRVSubject:
         """
         self._subject_id = subject_id
         self._raw_intervals = raw_intervals.copy()
-        self._clean_intervals: list[float] = []
-        self._filtered_intervals: list[float] = []
-        self._acf: list[float] = []
-        self._timestamps: list[float] = []
-        self._time_metrics: TimeMetrics | None = None
-        self._stress_metrics: StressMetrics | None = None
-        self._spectrum: Spectrum | None = None
-        self._frequency_metrics: FrequencyMetrics | None = None
-        self._nonlinear_metrics: NonlinearMetrics | None = None
-        self._state: str | None = None
+        self._analysis: SubjectAnalysis | None = None
+
+    def __repr__(self) -> str:
+        """Describe the subject without printing its data or measurements."""
+        return (
+            f"{type(self).__name__}(subject_id={self.subject_id!r}, "
+            f"interval_count={self.interval_count}, is_analyzed={self.is_analyzed})"
+        )
 
     @classmethod
     def from_csv(cls, path: Path) -> Self:
@@ -57,55 +62,55 @@ class HRVSubject:
     @property
     def clean_intervals(self) -> list[float]:
         """Return a copy of intervals after outlier removal."""
-        return self._clean_intervals.copy()
+        return list(self._analysis.clean_intervals) if self._analysis is not None else []
 
     @property
     def filtered_intervals(self) -> list[float]:
         """Return a copy of intervals after both filters."""
-        return self._filtered_intervals.copy()
+        return list(self._analysis.filtered_intervals) if self._analysis is not None else []
 
     @property
     def acf(self) -> list[float]:
         """Return a copy of the calculated autocorrelation."""
-        return self._acf.copy()
+        return list(self._analysis.acf) if self._analysis is not None else []
 
     @property
     def timestamps(self) -> list[float]:
         """Return a copy of the reconstructed timestamps."""
-        return self._timestamps.copy()
+        return list(self._analysis.timestamps) if self._analysis is not None else []
 
     @property
     def time_metrics(self) -> TimeMetrics | None:
         """Return immutable time metrics when calculated."""
-        return self._time_metrics
+        return self._analysis.time_metrics if self._analysis is not None else None
 
     @property
     def stress_metrics(self) -> StressMetrics | None:
         """Return immutable stress metrics when calculated."""
-        return self._stress_metrics
+        return self._analysis.stress_metrics if self._analysis is not None else None
 
     @property
     def spectrum(self) -> Spectrum | None:
         """Return independent arrays, not the internally owned spectrum."""
-        spectrum = self._spectrum
-        if spectrum is None:
+        if self._analysis is None:
             return None
+        spectrum = self._analysis.spectrum
         return Spectrum(spectrum.frequencies.copy(), spectrum.power.copy())
 
     @property
     def frequency_metrics(self) -> FrequencyMetrics | None:
         """Return immutable frequency metrics when calculated."""
-        return self._frequency_metrics
+        return self._analysis.frequency_metrics if self._analysis is not None else None
 
     @property
     def nonlinear_metrics(self) -> NonlinearMetrics | None:
         """Return immutable nonlinear metrics when calculated."""
-        return self._nonlinear_metrics
+        return self._analysis.nonlinear_metrics if self._analysis is not None else None
 
     @property
     def state(self) -> str | None:
         """Return the legacy state label when analysis has completed."""
-        return self._state
+        return self._analysis.state if self._analysis is not None else None
 
     @property
     def interval_count(self) -> int:
@@ -115,7 +120,7 @@ class HRVSubject:
     @property
     def is_analyzed(self) -> bool:
         """Indicate whether a complete analysis is available."""
-        return self._state is not None
+        return self._analysis is not None
 
     def run(self) -> None:
         """Calculate individual results and publish them only after success.
@@ -135,13 +140,15 @@ class HRVSubject:
         nonlinear = metrics.calculate_nonlinear_metrics(intervals)
         state = metrics.classify_state(time.sdnn, stress.stress_index)
 
-        self._clean_intervals = clean
-        self._filtered_intervals = filtered
-        self._time_metrics = time
-        self._stress_metrics = stress
-        self._acf = acf
-        self._timestamps = timestamps
-        self._spectrum = spectrum
-        self._frequency_metrics = frequency
-        self._nonlinear_metrics = nonlinear
-        self._state = state
+        self._analysis = SubjectAnalysis(
+            clean_intervals=tuple(clean),
+            filtered_intervals=tuple(filtered),
+            acf=tuple(acf),
+            timestamps=tuple(timestamps),
+            time_metrics=time,
+            stress_metrics=stress,
+            spectrum=spectrum,
+            frequency_metrics=frequency,
+            nonlinear_metrics=nonlinear,
+            state=state,
+        )

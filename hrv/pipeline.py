@@ -25,6 +25,14 @@ class HRVPipeline:
         self._subjects: list[HRVSubject] = []
         self._failed_files: list[Path] = []
 
+    def __repr__(self) -> str:
+        """Describe the cohort configuration and current processing counts."""
+        return (
+            f"{type(self).__name__}(input_dir={self.input_dir!r}, "
+            f"output_dir={self.output_dir!r}, processed_count={self.processed_count}, "
+            f"failed_count={self.failed_count})"
+        )
+
     @property
     def input_dir(self) -> Path:
         """Return the input directory."""

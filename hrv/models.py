@@ -48,12 +48,27 @@ class FrequencyMetrics:
         return float(np.divide(self.lf, self.hf))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Spectrum:
-    """Frequency grid and power values for the original FFT."""
+    """Frequency grid and power values for the original FFT.
+
+    Compare values explicitly with NumPy; arrays are mutable and not hashable.
+    """
 
     frequencies: FloatArray
     power: FloatArray
+
+    # Mutable arrays require an unhashable value object.
+    __hash__ = None  # type: ignore[assignment]
+
+    def __eq__(self, other: object) -> bool:
+        """Compare both arrays by value, including coincident NaNs."""
+        if not isinstance(other, Spectrum):
+            return NotImplemented
+        return bool(
+            np.array_equal(self.frequencies, other.frequencies, equal_nan=True)
+            and np.array_equal(self.power, other.power, equal_nan=True)
+        )
 
 
 @dataclass(frozen=True)
@@ -62,3 +77,23 @@ class NonlinearMetrics:
 
     hurst: float
     dfa: float
+
+
+@dataclass(frozen=True, eq=False)
+class SubjectAnalysis:
+    """Group the results of one complete analysis, owned by its subject.
+
+    Tuples and scalar metrics are immutable. The spectrum arrays remain mutable
+    internally and must not be exposed directly by the owning subject.
+    """
+
+    clean_intervals: tuple[float, ...]
+    filtered_intervals: tuple[float, ...]
+    acf: tuple[float, ...]
+    timestamps: tuple[float, ...]
+    time_metrics: TimeMetrics
+    stress_metrics: StressMetrics
+    spectrum: Spectrum
+    frequency_metrics: FrequencyMetrics
+    nonlinear_metrics: NonlinearMetrics
+    state: str

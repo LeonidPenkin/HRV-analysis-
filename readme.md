@@ -172,3 +172,26 @@ uv run mypy hrv
 This is Python-style encapsulation by convention (`_name`) and a public API,
 not a security boundary. No inheritance hierarchy or additional dependency is
 introduced solely to demonstrate an OOP feature.
+
+### Object relationships and result models (OOP demo 2)
+
+- Composition: a subject owns one complete `SubjectAnalysis` result. The
+  result groups its scalar metrics, spectrum, filtered intervals and state.
+  A new subject has no result (`None`); the entire result is replaced only
+  after every calculation succeeds. Public properties keep their existing
+  return types, including empty lists and `None` before analysis.
+- Aggregation: the pipeline collects independently usable `HRVSubject`
+  instances. Reporting and plotting are associated with subjects through
+  function arguments; they do not own or modify the subject's measurements.
+- Scalar frozen dataclasses use value equality. `Spectrum` implements
+  `__eq__` explicitly with `numpy.array_equal` because the default dataclass
+  comparison of distinct NumPy arrays can raise an ambiguous-truth-value
+  error. Matching NaNs compare equal; mutable spectra are not hashable.
+  The internal analysis result uses identity equality, not automatic
+  structural comparison. Public spectrum arrays are still defensive copies.
+- `__repr__` on the two main classes provides compact diagnostic information
+  (identifier, interval count, analysis state or cohort counts), without
+  dumping RR values. The representation is diagnostic, not executable code.
+- This follows the lessons on composition, aggregation, dataclasses and
+  special methods. Inheritance and additional interfaces are not required
+  for these responsibilities. No numerical formulas or output files change.
