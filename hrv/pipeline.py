@@ -1,11 +1,14 @@
 """Cohort-level orchestration of the legacy HRV workflow."""
 
+import logging
 from pathlib import Path
 
 from hrv import plotting, reporting
 from hrv.preprocessing import InvalidRecordingError
 from hrv.sources import CSVSource, RRSource
 from hrv.subject import HRVSubject
+
+LOGGER = logging.getLogger(__name__)
 
 DEFAULT_INPUT_DIR = Path("hrv/data")
 DEFAULT_OUTPUT_DIR = Path("output")
@@ -71,14 +74,24 @@ class HRVPipeline:
 
     def run(self) -> None:
         """Run the complete workflow and regenerate the cohort summary."""
+        LOGGER.info("Starting HRV analysis: input=%s output=%s", self.input_dir, self.output_dir)
         self._subjects.clear()
         self._failed_files.clear()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         for subject_id in DEFAULT_SUBJECT_IDS:
             self._process_subject(self.input_dir / f"{subject_id}{self._source.suffix}")
         reporting.save_summary(self._subjects, self.output_dir)
+        LOGGER.info(
+            "Cohort complete: processed=%d failed=%d total=%d",
+            self.processed_count,
+            self.failed_count,
+            len(DEFAULT_SUBJECT_IDS),
+        )
+        if not self.processed_count:
+            LOGGER.critical("ALERT: no valid recordings; analysis unsuccessful")
 
     def _process_subject(self, path: Path) -> None:
+        LOGGER.info("Processing %s", path)
         display_path = str(path) if path.is_absolute() else f"./{path.as_posix()}"
         print("=====", display_path, "=====")
         try:
@@ -86,6 +99,7 @@ class HRVPipeline:
         except (OSError, InvalidRecordingError) as error:
             self._record_failure(path, f"Не удалось прочитать файл: {error}")
             return
+        LOGGER.debug("Loaded %s: %d RR intervals", subject.subject_id, subject.interval_count)
         try:
             subject.run()
         except InvalidRecordingError as error:
@@ -94,7 +108,8 @@ class HRVPipeline:
         reporting.print_subject_report(subject)
         plotting.generate_plots(subject, self.output_dir)
         self._subjects.append(subject)
+        LOGGER.info("Completed %s", subject.subject_id)
 
     def _record_failure(self, path: Path, reason: str) -> None:
-        print(f"{path}: {reason}")
+        LOGGER.warning("%s: %s", path, reason)
         self._failed_files.append(path)
