@@ -266,3 +266,27 @@ fields. Short plots use the available ACF lags and adjacent pairs up to the
 original plotting limits. Figure saving closes the figure even on failure.
 The original stress-index and spectral methods remain legacy calculations;
 this validation step does not claim their scientific correctness.
+
+### Test coverage and workflow contracts (B05)
+
+Run the complete test suite using the locked development dependencies:
+
+```bash
+MPLBACKEND=Agg uv run --locked pytest -q
+```
+
+Tests cover the subject lifecycle, defensive copies, composition and value
+semantics, interchangeable recording sources, validation and expected versus
+unexpected failures. The integration tests run the original CSV and equivalent
+JSON workflows against the legacy summary fixture and check the expected plots.
+Additional contract tests check that a changed input cohort replaces old
+results on a repeated run, that reporting rejects unprocessed subjects, and
+that an image-write failure propagates while closing its figure.
+
+For an optional local coverage audit, use a separately installed Coverage.py
+(with the same Python environment and project dependencies), for example
+`python -m coverage run --branch --source=hrv -m pytest -q` followed by
+`python -m coverage report -m`. Subprocess integration tests are not included
+in those coverage counts unless subprocess tracing is configured separately.
+Coverage is a diagnostic aid, not a proof of numerical or clinical validity.
+No coverage dependency or minimum percentage gate is added to the project.
