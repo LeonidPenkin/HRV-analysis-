@@ -149,3 +149,26 @@ uv run mypy hrv
      использовать скилл "Диктатура и насилие")
 
 По всем вопросам можно спрашивать в чате 
+
+## OOP refactoring: encapsulation and object responsibilities
+
+- `HRVSubject` owns the input RR intervals and individual results. It initializes
+  all attributes in `__init__`, exposes read-only properties, and returns copies
+  of mutable lists and spectrum arrays. The immutable scalar result dataclasses
+  can be shared directly. `from_csv()` delegates file parsing to the existing
+  reader, while the ordinary constructor still supports in-memory input.
+- `HRVSubject.run()` computes results in local variables before publishing them.
+  A calculation exception leaves the last complete result intact, or leaves a
+  new subject unprocessed. This is a sequential-use guarantee, not thread safety.
+- `HRVPipeline` owns the cohort and failed-file collections. Its count properties
+  are derived from these collections; it does not store cohort data in a subject.
+  The returned subject list is a shallow copy: the subject objects themselves
+  are intentionally shared (aggregation).
+- Numerical functions, input/output format and the original algorithms remain
+  unchanged in this refactoring step. Tests cover ownership, object state,
+  alternative construction and repeated cohort runs, alongside the legacy CSV
+  regression test.
+
+This is Python-style encapsulation by convention (`_name`) and a public API,
+not a security boundary. No inheritance hierarchy or additional dependency is
+introduced solely to demonstrate an OOP feature.

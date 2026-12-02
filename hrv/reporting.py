@@ -30,8 +30,8 @@ def print_subject_report(subject: HRVSubject) -> None:
     nonlinear = subject.nonlinear_metrics
     if time is None or stress is None or freq is None or nonlinear is None:
         raise ValueError("Subject analysis has not completed")
-    print("Прочитано интервалов: ", len(subject.raw_intervals))
-    print("Удалено выбросов: ", len(subject.raw_intervals) - len(subject.clean_intervals))
+    print("Прочитано интервалов: ", subject.interval_count)
+    print("Удалено выбросов: ", subject.interval_count - len(subject.clean_intervals))
     print("Удалено экстрасистол: ", len(subject.clean_intervals) - len(subject.filtered_intervals))
     print("Среднее значение: ", _rounded(time.mean))
     print("Среднеквадратическое отклонение SDNN: ", _rounded(time.sdnn))

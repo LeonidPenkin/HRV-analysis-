@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from hrv import plotting, preprocessing, reporting
+from hrv import plotting, reporting
 from hrv.subject import HRVSubject
 
 DEFAULT_INPUT_DIR = Path("hrv/data")
@@ -20,31 +20,60 @@ class HRVPipeline:
             input_dir: Directory containing subject CSV files.
             output_dir: Destination for plots and the summary.
         """
-        self.input_dir = input_dir
-        self.output_dir = output_dir
-        self.subjects: list[HRVSubject] = []
-        self.failed_files: list[Path] = []
+        self._input_dir = input_dir
+        self._output_dir = output_dir
+        self._subjects: list[HRVSubject] = []
+        self._failed_files: list[Path] = []
+
+    @property
+    def input_dir(self) -> Path:
+        """Return the input directory."""
+        return self._input_dir
+
+    @property
+    def output_dir(self) -> Path:
+        """Return the destination directory."""
+        return self._output_dir
+
+    @property
+    def subjects(self) -> list[HRVSubject]:
+        """Return a shallow copy of the successfully analyzed cohort."""
+        return self._subjects.copy()
+
+    @property
+    def failed_files(self) -> list[Path]:
+        """Return a copy of failed input paths."""
+        return self._failed_files.copy()
+
+    @property
+    def processed_count(self) -> int:
+        """Return the number of successfully analyzed subjects."""
+        return len(self._subjects)
+
+    @property
+    def failed_count(self) -> int:
+        """Return the number of unreadable input files."""
+        return len(self._failed_files)
 
     def run(self) -> None:
         """Run the complete workflow and regenerate the cohort summary."""
-        self.subjects.clear()
-        self.failed_files.clear()
+        self._subjects.clear()
+        self._failed_files.clear()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         for subject_id in DEFAULT_SUBJECT_IDS:
             self._process_subject(self.input_dir / f"{subject_id}.csv")
-        reporting.save_summary(self.subjects, self.output_dir)
+        reporting.save_summary(self._subjects, self.output_dir)
 
     def _process_subject(self, path: Path) -> None:
         display_path = str(path) if path.is_absolute() else f"./{path.as_posix()}"
         print("=====", display_path, "=====")
         try:
-            intervals = preprocessing.read_intervals(path)
+            subject = HRVSubject.from_csv(path)
         except (OSError, ValueError):
             print("Не удалось прочитать файл", display_path)
-            self.failed_files.append(path)
+            self._failed_files.append(path)
             return
-        subject = HRVSubject(path.stem, intervals)
         subject.run()
         reporting.print_subject_report(subject)
         plotting.generate_plots(subject, self.output_dir)
-        self.subjects.append(subject)
+        self._subjects.append(subject)
