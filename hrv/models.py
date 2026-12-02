@@ -1,5 +1,6 @@
 """Typed results of individual HRV calculations."""
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,7 +46,7 @@ class FrequencyMetrics:
     @property
     def lf_hf(self) -> float:
         """Return the ratio of low to high frequency power."""
-        return float(np.divide(self.lf, self.hf))
+        return float(np.divide(self.lf, self.hf)) if self.hf else math.nan
 
 
 @dataclass(frozen=True, eq=False)

@@ -24,7 +24,10 @@ def main() -> None:
     parser.add_argument("--input-format", choices=("csv", "json"), default="csv")
     args = parser.parse_args()
     source: RRSource = CSVSource() if args.input_format == "csv" else JSONSource()
-    HRVPipeline(args.input_dir, args.output_dir, source=source).run()
+    pipeline = HRVPipeline(args.input_dir, args.output_dir, source=source)
+    pipeline.run()
+    if not pipeline.processed_count:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

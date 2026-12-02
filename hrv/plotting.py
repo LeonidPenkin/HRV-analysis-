@@ -20,8 +20,10 @@ INTERPOLATION_STEP_SECONDS = 3
 
 
 def _save(output_dir: Path, subject_id: str, plot_type: str) -> None:
-    plt.savefig(output_dir / f"hrv_{plot_type}_{subject_id}.png")
-    plt.close()
+    try:
+        plt.savefig(output_dir / f"hrv_{plot_type}_{subject_id}.png")
+    finally:
+        plt.close()
 
 
 def _histogram(subject: HRVSubject, output_dir: Path) -> None:
@@ -32,7 +34,11 @@ def _histogram(subject: HRVSubject, output_dir: Path) -> None:
 
 def _acf(subject: HRVSubject, output_dir: Path) -> None:
     _, axes = plt.subplots(1, figsize=ACF_SIZE)
-    axes.stem(range(ACF_LAG_COUNT), subject.acf[:ACF_LAG_COUNT])
+    values = subject.acf[:ACF_LAG_COUNT]
+    if np.any(np.isfinite(values)):
+        axes.stem(range(len(values)), values)
+    else:
+        axes.set_title("ACF undefined for constant RR intervals")
     _save(output_dir, subject.subject_id, "acf")
 
 
@@ -41,7 +47,8 @@ def _scatter(subject: HRVSubject, output_dir: Path) -> None:
     plt.xlim(PLOT_MIN, PLOT_MAX)
     plt.ylim(PLOT_MIN, PLOT_MAX)
     intervals = subject.filtered_intervals
-    plt.scatter(intervals[:POINCARE_PAIR_COUNT], intervals[1 : POINCARE_PAIR_COUNT + 1])
+    pair_count = min(POINCARE_PAIR_COUNT, len(intervals) - 1)
+    plt.scatter(intervals[:pair_count], intervals[1 : pair_count + 1])
     diagonal = range(PLOT_MIN, PLOT_MAX)
     plt.plot(diagonal, diagonal)
     ellipse = Ellipse(

@@ -27,6 +27,7 @@ SDNN_HIGH = 100
 STRESS_HIGH = 35
 STRESS_LOW = 30
 MILLISECONDS_PER_SECOND = 1000
+MIN_NONLINEAR_INTERVALS = 64
 
 
 def calculate_time_metrics(intervals: FloatArray) -> TimeMetrics:
@@ -59,7 +60,11 @@ def calculate_stress_metrics(intervals: FloatArray) -> StressMetrics:
     amplitude = float(np.max(counts) / len(intervals) * 100)
     interval_range = float(np.count_nonzero(counts) * HISTOGRAM_BIN_WIDTH)
     # Keep the fixed mode and occupied-bin range until the separate bug-fix stage.
-    stress_index = float(np.divide(amplitude, 2 * LEGACY_MODE_MS * interval_range) * STRESS_SCALE)
+    stress_index = (
+        float(np.divide(amplitude, 2 * LEGACY_MODE_MS * interval_range) * STRESS_SCALE)
+        if interval_range
+        else math.nan
+    )
     return StressMetrics(amplitude, LEGACY_MODE_MS, interval_range, stress_index)
 
 
@@ -70,11 +75,14 @@ def calculate_acf(intervals: FloatArray) -> FloatArray:
         intervals: Filtered RR intervals in milliseconds.
 
     Returns:
-        Normalized autocorrelation, including lag zero.
+        Normalized autocorrelation, including lag zero; NaNs for constant input.
     """
     centered = intervals - intervals.mean()
+    energy = float(np.sum(centered**2))
+    if not energy:
+        return np.full(intervals.shape, math.nan, dtype=np.float64)
     return np.asarray(
-        np.correlate(centered, centered, mode="full")[centered.size - 1 :] / np.sum(centered**2),
+        np.correlate(centered, centered, mode="full")[centered.size - 1 :] / energy,
         dtype=np.float64,
     )
 
@@ -131,8 +139,11 @@ def calculate_nonlinear_metrics(intervals: FloatArray) -> NonlinearMetrics:
         intervals: Filtered RR intervals in milliseconds.
 
     Returns:
-        Hurst and DFA exponents.
+        Hurst and DFA exponents; NaNs for constant series or fewer than 64
+        intervals (a technical guard, not a clinically validated cutoff).
     """
+    if intervals.size < MIN_NONLINEAR_INTERVALS or not np.ptp(intervals):
+        return NonlinearMetrics(math.nan, math.nan)
     hurst = float(nolds.hurst_rs(intervals, fit="poly"))
     dfa = float(nolds.dfa(intervals, fit_trend="poly", fit_exp="poly"))
     return NonlinearMetrics(hurst, dfa)

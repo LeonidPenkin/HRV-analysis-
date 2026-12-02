@@ -127,9 +127,19 @@ class HRVSubject:
 
         The original input stays unchanged. A failed calculation leaves the
         previous complete result (or the initial unprocessed state) intact.
+
+        Raises:
+            InvalidRecordingError: If input is empty, nonfinite or too short
+                after filtering.
         """
+        preprocessing.validate_intervals(self._raw_intervals)
         clean = preprocessing.remove_outliers(self._raw_intervals)
         filtered = preprocessing.remove_extrasystoles(clean)
+        if len(filtered) < preprocessing.MIN_ANALYSIS_INTERVALS:
+            raise preprocessing.InvalidRecordingError(
+                f"Need at least {preprocessing.MIN_ANALYSIS_INTERVALS} filtered RR intervals; "
+                f"got {len(filtered)}"
+            )
         intervals = np.asarray(filtered, dtype=np.float64)
         time = metrics.calculate_time_metrics(intervals)
         stress = metrics.calculate_stress_metrics(intervals)

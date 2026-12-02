@@ -1,24 +1,63 @@
-"""Legacy RR interval filtering."""
+"""RR input validation and legacy interval filtering."""
 
+import csv
+import math
 from pathlib import Path
-
-import pandas as pd
 
 MIN_INTERVAL_MS = 300
 MAX_INTERVAL_MS = 2000
 MAX_RELATIVE_CHANGE = 0.2
+MIN_ANALYSIS_INTERVALS = 4
+
+
+class InvalidRecordingError(ValueError):
+    """Indicate malformed or insufficient input data for an RR recording."""
+
+
+def validate_intervals(intervals: list[float]) -> None:
+    """Require a nonempty sequence of finite RR values.
+
+    Args:
+        intervals: RR intervals in milliseconds before physiological filtering.
+
+    Raises:
+        InvalidRecordingError: If the recording is empty or nonfinite.
+    """
+    if not intervals:
+        raise InvalidRecordingError("Empty RR recording")
+    if any(not math.isfinite(value) for value in intervals):
+        raise InvalidRecordingError("RR intervals must be finite")
+
+
+def _parse_interval(row: list[str]) -> float:
+    if len(row) != 1:
+        raise InvalidRecordingError("Expected exactly one RR value per row")
+    try:
+        return float(row[0])
+    except ValueError as error:
+        raise InvalidRecordingError(f"Invalid RR value: {row[0]!r}") from error
 
 
 def read_intervals(path: Path) -> list[float]:
-    """Read the first column of a headerless RR interval CSV.
+    """Read a headerless single-column CSV without silently dropping rows.
 
     Args:
-        path: Input CSV file.
+        path: Input UTF-8 CSV file.
 
     Returns:
-        RR intervals in milliseconds.
+        Finite RR intervals in milliseconds.
+
+    Raises:
+        InvalidRecordingError: If the recording is malformed, empty or nonfinite.
+        OSError: If the file cannot be opened or read.
     """
-    return [float(value) for value in pd.read_csv(path, header=None)[0]]
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            intervals = [_parse_interval(row) for row in csv.reader(stream, strict=True)]
+    except (csv.Error, UnicodeError) as error:
+        raise InvalidRecordingError(f"Malformed CSV: {error}") from error
+    validate_intervals(intervals)
+    return intervals
 
 
 def remove_outliers(intervals: list[float]) -> list[float]:
@@ -42,6 +81,8 @@ def remove_extrasystoles(intervals: list[float]) -> list[float]:
     Returns:
         Intervals passing the comparison with the last accepted value.
     """
+    if not intervals:
+        return []
     filtered = [intervals[0]]
     for value in intervals[1:]:
         if abs(value - filtered[-1]) / filtered[-1] < MAX_RELATIVE_CHANGE:

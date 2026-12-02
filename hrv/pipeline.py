@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from hrv import plotting, reporting
+from hrv.preprocessing import InvalidRecordingError
 from hrv.sources import CSVSource, RRSource
 from hrv.subject import HRVSubject
 
@@ -65,7 +66,7 @@ class HRVPipeline:
 
     @property
     def failed_count(self) -> int:
-        """Return the number of unreadable input files."""
+        """Return the number of rejected input recordings."""
         return len(self._failed_files)
 
     def run(self) -> None:
@@ -82,11 +83,18 @@ class HRVPipeline:
         print("=====", display_path, "=====")
         try:
             subject = self._source.load(path)
-        except (OSError, ValueError):
-            print("Не удалось прочитать файл", display_path)
-            self._failed_files.append(path)
+        except (OSError, InvalidRecordingError) as error:
+            self._record_failure(path, f"Не удалось прочитать файл: {error}")
             return
-        subject.run()
+        try:
+            subject.run()
+        except InvalidRecordingError as error:
+            self._record_failure(path, f"Некорректная запись: {error}")
+            return
         reporting.print_subject_report(subject)
         plotting.generate_plots(subject, self.output_dir)
         self._subjects.append(subject)
+
+    def _record_failure(self, path: Path, reason: str) -> None:
+        print(f"{path}: {reason}")
+        self._failed_files.append(path)

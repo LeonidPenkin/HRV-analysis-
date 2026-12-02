@@ -1,5 +1,6 @@
 """Console and CSV reports in the original HRV format."""
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,7 @@ def _rounded(value: float, digits: int = 2) -> float:
 
 
 def _ratio(numerator: float, denominator: float) -> float:
-    return float(np.divide(numerator, denominator))
+    return float(np.divide(numerator, denominator)) if denominator else math.nan
 
 
 def print_subject_report(subject: HRVSubject) -> None:

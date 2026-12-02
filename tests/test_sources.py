@@ -11,6 +11,7 @@ import pytest
 from hrv import metrics, plotting, reporting
 from hrv.models import NonlinearMetrics
 from hrv.pipeline import HRVPipeline
+from hrv.preprocessing import InvalidRecordingError
 from hrv.sources import CSVSource, JSONSource, RRSource
 from hrv.subject import HRVSubject
 
@@ -48,14 +49,14 @@ def test_source_constructs_unprocessed_subject(tmp_path: Path, source: RRSource)
 def test_invalid_json_record(tmp_path: Path, content: str) -> None:
     path = tmp_path / "subject_01.json"
     path.write_text(content, encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRecordingError):
         JSONSource().load(path)
 
 
 def test_huge_integer_rejected(tmp_path: Path) -> None:
     path = tmp_path / "subject_01.json"
     path.write_text(json.dumps({"rr_intervals_ms": [10**400]}), encoding="utf-8")
-    with pytest.raises(ValueError, match="float range"):
+    with pytest.raises(InvalidRecordingError, match="float range"):
         JSONSource().load(path)
 
 

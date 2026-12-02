@@ -1,10 +1,10 @@
 """Interchangeable local sources of RR recordings."""
 
 import json
-import math
 from pathlib import Path
 from typing import Protocol
 
+from hrv.preprocessing import InvalidRecordingError, validate_intervals
 from hrv.subject import HRVSubject
 
 
@@ -17,7 +17,7 @@ class RRSource(Protocol):
         ...
 
     def load(self, path: Path) -> HRVSubject:
-        """Load an unprocessed subject or raise an input error."""
+        """Load a subject, raising OSError or InvalidRecordingError on input failure."""
         ...
 
 
@@ -32,16 +32,13 @@ class CSVSource:
 
 
 def _numeric_interval(value: object) -> float:
-    """Convert a JSON number into a finite RR interval."""
+    """Convert a JSON number to a float before shared validation."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("RR intervals must be numbers")
+        raise InvalidRecordingError("RR intervals must be numbers")
     try:
-        interval = float(value)
+        return float(value)
     except OverflowError as error:
-        raise ValueError("RR interval exceeds the float range") from error
-    if not math.isfinite(interval):
-        raise ValueError("RR intervals must be finite")
-    return interval
+        raise InvalidRecordingError("RR interval exceeds the float range") from error
 
 
 class JSONSource:
@@ -60,12 +57,17 @@ class JSONSource:
 
         Raises:
             OSError: If the file cannot be read.
-            ValueError: If the JSON or its recording schema is invalid.
+            InvalidRecordingError: If the JSON or its recording schema is invalid.
         """
-        document: object = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            document: object = json.loads(path.read_text(encoding="utf-8-sig"))
+        except ValueError as error:
+            raise InvalidRecordingError(f"Malformed JSON: {error}") from error
         if not isinstance(document, dict) or set(document) != {"rr_intervals_ms"}:
-            raise ValueError("Expected an object with the rr_intervals_ms key")
+            raise InvalidRecordingError("Expected an object with the rr_intervals_ms key")
         values: object = document["rr_intervals_ms"]
         if not isinstance(values, list) or not values:
-            raise ValueError("rr_intervals_ms must be a non-empty array")
-        return HRVSubject(path.stem, [_numeric_interval(value) for value in values])
+            raise InvalidRecordingError("rr_intervals_ms must be a non-empty array")
+        intervals = [_numeric_interval(value) for value in values]
+        validate_intervals(intervals)
+        return HRVSubject(path.stem, intervals)

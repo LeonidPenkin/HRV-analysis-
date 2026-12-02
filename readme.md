@@ -232,6 +232,37 @@ uv run --locked python hrv/hrv_analysis.py --input-format json \
 
 Both sources use the same numerical analysis and CSV/PNG output. Missing
 or malformed input files are tracked as before; unexpected programming
-errors still propagate. Detailed validation of both formats and short
-recordings is a separate step. The four original subject IDs are retained.
+errors still propagate. Validation of both formats and short recordings is described below.
+The four original subject IDs are retained.
 No external API, network access, new dependency or Docker is needed.
+
+### Recording validation and exception boundaries (B04)
+
+`InvalidRecordingError` inherits from `ValueError` and is shared by the CSV
+and JSON sources and the subject's analysis preconditions. CSV parsing now
+requires exactly one numeric value per row; blank rows, extra columns,
+invalid encoding, malformed content and nonfinite values are rejected.
+JSON schema and decoding errors use the same exception type. File access
+errors retain their `OSError` subclasses. Both loaders accept UTF-8 with
+or without a BOM.
+
+The pipeline catches only these expected input failures and continues with
+other subjects. Programming errors (including unrelated `ValueError`) and
+output errors are not swallowed. A rejected subject never publishes partial
+results. The CLI returns exit status 1 if no subject succeeds; partial
+success retains exit status 0. A new run still writes the summary CSV,
+including a header-only summary if all inputs fail. Existing output folders
+are not cleared automatically; use a fresh output directory for each run.
+
+The original interval filters and ordinary numerical formulas are retained.
+Finite values outside the legacy bounds are still filtered, not treated as
+malformed input. At least four retained RR intervals are required for an
+analysis. Hurst and DFA are unavailable (`NaN`) below 64 retained intervals
+or for a constant series. These thresholds are technical guardrails, not
+clinical validation. ACF for constant input, division by a zero spectral
+band and a stress index with no occupied histogram bins are undefined and
+represented by `NaN`. CSV serializes missing numeric summary values as empty
+fields. Short plots use the available ACF lags and adjacent pairs up to the
+original plotting limits. Figure saving closes the figure even on failure.
+The original stress-index and spectral methods remain legacy calculations;
+this validation step does not claim their scientific correctness.
