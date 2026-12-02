@@ -80,6 +80,16 @@ class NonlinearMetrics:
     dfa: float
 
 
+@dataclass(frozen=True)
+class PoincareMetrics:
+    """Lag-one pair centroid and projected sample deviations in milliseconds."""
+
+    center_x: float
+    center_y: float
+    sd1: float
+    sd2: float
+
+
 @dataclass(frozen=True, eq=False)
 class SubjectAnalysis:
     """Group the results of one complete analysis, owned by its subject.
@@ -97,4 +107,5 @@ class SubjectAnalysis:
     spectrum: Spectrum
     frequency_metrics: FrequencyMetrics
     nonlinear_metrics: NonlinearMetrics
+    poincare_metrics: PoincareMetrics
     state: str

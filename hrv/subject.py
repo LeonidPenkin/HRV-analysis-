@@ -9,6 +9,7 @@ from hrv import metrics, preprocessing
 from hrv.models import (
     FrequencyMetrics,
     NonlinearMetrics,
+    PoincareMetrics,
     Spectrum,
     StressMetrics,
     SubjectAnalysis,
@@ -108,6 +109,11 @@ class HRVSubject:
         return self._analysis.nonlinear_metrics if self._analysis is not None else None
 
     @property
+    def poincare_metrics(self) -> PoincareMetrics | None:
+        """Return immutable Poincare metrics when calculated."""
+        return self._analysis.poincare_metrics if self._analysis is not None else None
+
+    @property
     def state(self) -> str | None:
         """Return the legacy state label when analysis has completed."""
         return self._analysis.state if self._analysis is not None else None
@@ -148,6 +154,7 @@ class HRVSubject:
         spectrum = metrics.calculate_spectrum(intervals)
         frequency = metrics.calculate_frequency_metrics(spectrum)
         nonlinear = metrics.calculate_nonlinear_metrics(intervals)
+        poincare = metrics.calculate_poincare_metrics(intervals)
         state = metrics.classify_state(time.sdnn, stress.stress_index)
 
         self._analysis = SubjectAnalysis(
@@ -160,5 +167,6 @@ class HRVSubject:
             spectrum=spectrum,
             frequency_metrics=frequency,
             nonlinear_metrics=nonlinear,
+            poincare_metrics=poincare,
             state=state,
         )

@@ -53,6 +53,10 @@ def print_subject_report(subject: HRVSubject) -> None:
     print("Индекс активации подкорковых нервных центров: ", _rounded(_ratio(freq.lf, freq.vlf)))
     print("Индекс Херста: ", _rounded(nonlinear.hurst))
     print("Показатель флуктуации a", _rounded(nonlinear.dfa))
+    poincare = subject.poincare_metrics
+    if poincare is not None:
+        print("Poincare SD1, мс:", _rounded(poincare.sd1))
+        print("Poincare SD2, мс:", _rounded(poincare.sd2))
     print("Состояние: ", subject.state)
 
 

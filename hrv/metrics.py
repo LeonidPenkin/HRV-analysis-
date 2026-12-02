@@ -9,6 +9,7 @@ from hrv.models import (
     FloatArray,
     FrequencyMetrics,
     NonlinearMetrics,
+    PoincareMetrics,
     Spectrum,
     StressMetrics,
     TimeMetrics,
@@ -28,6 +29,7 @@ STRESS_HIGH = 35
 STRESS_LOW = 30
 MILLISECONDS_PER_SECOND = 1000
 MIN_NONLINEAR_INTERVALS = 64
+MIN_POINCARE_INTERVALS = 3
 
 
 def calculate_time_metrics(intervals: FloatArray) -> TimeMetrics:
@@ -140,6 +142,33 @@ def calculate_frequency_metrics(spectrum: Spectrum) -> FrequencyMetrics:
     vlf = float(np.sum(power[(frequencies >= VLF_MIN) & (frequencies < LF_MIN)]))
     ulf = float(np.sum(power[(frequencies >= 0) & (frequencies <= VLF_MIN)]))
     return FrequencyMetrics(hf, lf, vlf, ulf)
+
+
+def calculate_poincare_metrics(intervals: FloatArray) -> PoincareMetrics:
+    """Calculate the lag-one Poincare centroid and projected deviations.
+
+    Args:
+        intervals: Finite positive filtered RR intervals in milliseconds.
+
+    Returns:
+        Pair centroid and sample SD perpendicular (SD1) and parallel (SD2)
+        to the identity line, using all consecutive pairs.
+
+    Raises:
+        ValueError: If fewer than three intervals or invalid values are supplied.
+    """
+    if (
+        intervals.ndim != 1
+        or intervals.size < MIN_POINCARE_INTERVALS
+        or not np.all(np.isfinite(intervals) & (intervals > 0))
+    ):
+        raise ValueError("Poincare metrics require at least three finite positive RR intervals")
+    previous = intervals[:-1]
+    following = intervals[1:]
+    scale = math.sqrt(2.0)
+    sd1 = float(np.std(following - previous, ddof=1) / scale)
+    sd2 = float(np.std(following + previous, ddof=1) / scale)
+    return PoincareMetrics(float(np.mean(previous)), float(np.mean(following)), sd1, sd2)
 
 
 def calculate_nonlinear_metrics(intervals: FloatArray) -> NonlinearMetrics:

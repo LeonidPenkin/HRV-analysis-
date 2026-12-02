@@ -34,6 +34,8 @@ def test_current_workflow(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count("Poincare SD1, мс:") == len(SUBJECT_IDS)
+    assert result.stdout.count("Poincare SD2, мс:") == len(SUBJECT_IDS)
     expected_csv = FIXTURE_DIR / "hrv_summary_stress_corrected.csv"
     actual_csv = output_dir / "hrv_summary.csv"
     assert actual_csv.read_text(encoding="utf-8") == expected_csv.read_text(encoding="utf-8")

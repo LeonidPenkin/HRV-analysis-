@@ -17,6 +17,7 @@ def test_initial_subject_state() -> None:
     assert subject.stress_metrics is None
     assert subject.frequency_metrics is None
     assert subject.nonlinear_metrics is None
+    assert subject.poincare_metrics is None
     assert subject.spectrum is None
     assert subject.state is None
     assert subject.acf == []

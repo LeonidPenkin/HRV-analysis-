@@ -13,10 +13,10 @@ from hrv.subject import HRVSubject
 STANDARD_SIZE = (20, 8)
 ACF_SIZE = (60, 30)
 ACF_LAG_COUNT = 129
-POINCARE_PAIR_COUNT = 299
-POINCARE_REFERENCE_CENTER_MS = 975.0
-PLOT_MIN = 400
-PLOT_MAX = 1300
+POINCARE_SIZE = (8, 8)
+POINCARE_ANGLE_DEG = 45
+POINCARE_MARGIN_FRACTION = 0.05
+POINCARE_MIN_MARGIN_MS = 1.0
 INTERPOLATION_STEP_SECONDS = 3
 
 
@@ -44,25 +44,35 @@ def _acf(subject: HRVSubject, output_dir: Path) -> None:
 
 
 def _scatter(subject: HRVSubject, output_dir: Path) -> None:
-    plt.figure(figsize=STANDARD_SIZE)
-    plt.xlim(PLOT_MIN, PLOT_MAX)
-    plt.ylim(PLOT_MIN, PLOT_MAX)
+    metrics = subject.poincare_metrics
+    if metrics is None:
+        raise ValueError("Poincare metrics have not been calculated")
+    _, axes = plt.subplots(figsize=POINCARE_SIZE)
     intervals = subject.filtered_intervals
-    pair_count = min(POINCARE_PAIR_COUNT, len(intervals) - 1)
-    plt.scatter(intervals[:pair_count], intervals[1 : pair_count + 1])
-    diagonal = range(PLOT_MIN, PLOT_MAX)
-    plt.plot(diagonal, diagonal)
+    axes.scatter(intervals[:-1], intervals[1:], s=12, alpha=0.6)
+    radius = max(metrics.sd1, metrics.sd2)
+    interval_min = min(intervals)
+    interval_max = max(intervals)
+    lower = min(interval_min, metrics.center_x - radius, metrics.center_y - radius)
+    upper = max(interval_max, metrics.center_x + radius, metrics.center_y + radius)
+    margin = max((upper - lower) * POINCARE_MARGIN_FRACTION, POINCARE_MIN_MARGIN_MS)
+    bounds = (lower - margin, upper + margin)
+    axes.plot(bounds, bounds, color="gray", linestyle="--", label="Identity")
     ellipse = Ellipse(
-        xy=(POINCARE_REFERENCE_CENTER_MS, POINCARE_REFERENCE_CENTER_MS),
-        width=300,
-        height=110,
+        xy=(metrics.center_x, metrics.center_y),
+        width=2 * metrics.sd2,
+        height=2 * metrics.sd1,
+        angle=POINCARE_ANGLE_DEG,
         edgecolor="r",
-        fc="None",
-        ls="solid",
-        lw=3,
-        angle=45,
+        facecolor="none",
+        linewidth=2,
+        label="1 SD ellipse",
     )
-    plt.gca().add_patch(ellipse)
+    axes.add_patch(ellipse)
+    axes.set(xlim=bounds, ylim=bounds, xlabel="RR(n), ms", ylabel="RR(n+1), ms")
+    axes.set_aspect("equal", adjustable="box")
+    axes.set_title(f"Poincare: SD1={metrics.sd1:.2f} ms, SD2={metrics.sd2:.2f} ms")
+    axes.legend()
     _save(output_dir, subject.subject_id, "scatter")
 
 
